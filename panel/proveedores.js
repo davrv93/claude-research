@@ -5,9 +5,10 @@
     mistral: { nombre: 'Mistral', base: 'https://api.mistral.ai/v1', clave: 'ra-key-mistral', ayuda: 'https://console.mistral.ai/api-keys', gratis: 'plan experimental gratuito con límite de ritmo', modelos: { codigo: 'codestral-latest', texto: 'mistral-small-latest', vision: 'pixtral-12b-2409' }, elegir: { codigo: [/^codestral-latest$/, /^codestral/, /^devstral/, /^mistral-small-latest$/], texto: [/^mistral-small-latest$/, /^mistral-medium-latest$/, /^mistral-small/], vision: [/^pixtral-large-latest$/, /^pixtral/, /^mistral-medium-latest$/] } },
     groq: { nombre: 'Groq', base: 'https://api.groq.com/openai/v1', clave: 'ra-key-groq', ayuda: 'https://console.groq.com/keys', gratis: 'nivel gratuito con límite por minuto y día', modelos: { codigo: 'llama-3.3-70b-versatile', texto: 'llama-3.3-70b-versatile' }, elegir: { codigo: [/^llama-3\.3-70b-versatile$/, /qwen.*coder/i, /llama.*70b/, /^llama/], texto: [/^llama-3\.3-70b-versatile$/, /llama.*70b/, /^llama/, /gemma/] } },
     cerebras: { nombre: 'Cerebras', base: 'https://api.cerebras.ai/v1', clave: 'ra-key-cerebras', ayuda: 'https://cloud.cerebras.ai', gratis: 'nivel gratuito con límite por minuto', modelos: { codigo: 'llama-3.3-70b', texto: 'llama-3.3-70b' }, elegir: { codigo: [/^llama-3\.3-70b$/, /qwen.*coder/i, /llama.*70b/, /^llama/, /^qwen/], texto: [/^llama-3\.3-70b$/, /llama.*70b/, /^llama/, /^qwen/] } },
-    openrouter: { nombre: 'OpenRouter (modelos :free)', base: 'https://openrouter.ai/api/v1', clave: 'ra-openrouter-key', ayuda: 'https://openrouter.ai', gratis: '50 peticiones/día sin créditos, 1 000 con US$10', extra: { 'X-Title': 'Research Academy' }, modelos: { codigo: 'cohere/north-mini-code:free', texto: 'nvidia/nemotron-3-ultra-550b-a55b:free', vision: 'nvidia/nemotron-3.5-super-vl:free', audio: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free' } },
+    openrouter: { nombre: 'OpenRouter (modelos :free)', base: 'https://openrouter.ai/api/v1', clave: 'ra-openrouter-key', ayuda: 'https://openrouter.ai', gratis: '50 peticiones/día sin créditos, 1 000 con US$10', extra: { 'X-Title': 'Research Academy' }, modelos: { codigo: 'particle-ai/particle-1:free', texto: 'nvidia/nemotron-3.5-super-vl:free', vision: 'nvidia/nemotron-3.5-super-vl:free', audio: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free' }, lista: { codigo: ['particle-ai/particle-1:free', 'nvidia/nemotron-3.5-super-vl:free', 'google/gemma-4-31b-it:free'], texto: ['nvidia/nemotron-3.5-super-vl:free', 'particle-ai/particle-1:free', 'nvidia/nemotron-3-ultra-550b-a55b:free'], vision: ['nvidia/nemotron-3.5-super-vl:free', 'google/gemma-4-31b-it:free'] } },
   };
-  const ORDEN_POR_DEFECTO = { codigo: ['gemini', 'mistral', 'groq', 'cerebras', 'openrouter'], texto: ['openrouter', 'gemini', 'groq', 'mistral', 'cerebras'], vision: ['gemini', 'openrouter', 'mistral'], audio: ['gemini', 'openrouter'] };
+  // 22-11-2026: OpenRouter :free primero (Gemini tardaba demasiado en clase); audio sigue con Gemini.
+  const ORDEN_POR_DEFECTO = { codigo: ['openrouter', 'gemini', 'mistral', 'groq', 'cerebras'], texto: ['openrouter', 'gemini', 'groq', 'mistral', 'cerebras'], vision: ['openrouter', 'gemini', 'mistral'], audio: ['gemini', 'openrouter'] };
   const guardado = { leer(k) { try { return localStorage.getItem(k); } catch { return null; } }, escribir(k, v) { try { localStorage.setItem(k, v); } catch {} }, borrar(k) { try { localStorage.removeItem(k); } catch {} } };
 
   // fetch con tiempo límite: ninguna llamada deja el panel colgado en «probando…».
@@ -69,6 +70,7 @@
   async function candidatos(proveedor, tarea, forzar = false) {
     const p = PROVEEDORES[proveedor];
     const porDefecto = p.modelos[tarea] || p.modelos.texto;
+    if (p.lista && p.lista[tarea]) return p.lista[tarea].slice(0, 4);
     if (!p.elegir || !p.elegir[tarea]) return [porDefecto];
     const ids = (await listarModelos(proveedor, forzar)).filter((id) => !EXCLUIR.test(id));
     const out = [];

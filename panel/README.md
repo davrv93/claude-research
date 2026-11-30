@@ -156,5 +156,5 @@ Lo aprendido en Backlot (estudio de video con three.js r170), aplicado a `tres.h
   - los seis paneles cargan sin errores;
   - memoria: ida y vuelta, y poda a 60;
   - un host falso del protocolo MCP Apps: al primer montaje el tablero se arma una vez; al remontar con la misma llamada no se vuelve a armar; con otra llamada sí.
-- **Pendiente:** Documentos todavía pierde el análisis al remontarse; no repite ninguna consulta.
+- **0.14.1:** Documentos también usa la memoria. Guarda el archivo original si pesa hasta 15 MB y, al remontarse, lo vuelve a leer en el navegador, sin modelo. Guarda también el análisis, la acción elegida, los enlaces de lo entregado o creado y el modelo usado. Probado con un host falso y un proveedor simulado: 1 llamada al modelo la primera vez y 0 al remontar, con el análisis y las acciones visibles.
 

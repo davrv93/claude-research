@@ -10,11 +10,14 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { guardarArchivo, limpiarVencidos, MAX_ARCHIVO, rutaArchivo } from './archivos.mjs';
+import { montarOAuth } from './oauth.mjs';
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
 const allowedHosts = process.env.ALLOWED_HOSTS ? process.env.ALLOWED_HOSTS.split(',').map((h) => h.trim()) : undefined;
 const app = createMcpExpressApp({ host: HOST, ...(allowedHosts ? { allowedHosts } : {}) });
+
+montarOAuth(app);   // claude.ai pide OAuth al pulsar «Conectar» aunque el panel no tenga cuentas
 
 // Algunos clientes mandan solo Accept: application/json; el SDK exige ambos tipos y responde 406.
 app.use('/mcp', (req, _res, next) => {

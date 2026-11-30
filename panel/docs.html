@@ -784,6 +784,7 @@ async function analizar() {
     $('excel-controles').hidden = !/\.(xlsx|xlsm)$/i.test(estado.archivo.nombre); $('excel-cambios').innerHTML = ''; estado.cambiosExcel = [];
     mostrarAccion();
     await guardarEnCerebro();
+    recordar();
   } catch (e) { $('respuesta').classList.remove('flujo'); mostrarError('error', 'No se pudo analizar: ' + e.message); }
   finally { estado.enCurso = false; mostrarEstado(''); }
 }
@@ -1037,6 +1038,7 @@ async function entregar(nombre, blob, texto, extra = '') {
   $('resultado-ppt').innerHTML = `Listo: <a class="enlace" href="${escapar(s.url)}" target="_blank" rel="noopener">${escapar(s.nombre)}</a> (${fmt(s.bytes / 1024)} KB, disponible 24 h). ${escapar(extra)}`;
   try { if (app.openLink) await app.openLink({ url: s.url }); } catch {}
   await anotarEnCerebro(`${texto}: ${s.url}`);
+  recordar();
   return s;
 }
 async function conEstado(fn, boton) {
@@ -1216,7 +1218,7 @@ $('btn-crear').addEventListener('click', async () => {
     }
     est('Subiendo para la descarga…');
     const s = await subirArchivo(nombre, blob);
-    $('resultado-crear').hidden = false; $('resultado-crear').innerHTML = `Listo: <a class="enlace" href="${escapar(s.url)}" target="_blank" rel="noopener">${escapar(s.nombre)}</a> (${fmt(s.bytes / 1024)} KB, 24 h). ${escapar(aviso)}`;
+    setTimeout(recordar, 0); $('resultado-crear').hidden = false; $('resultado-crear').innerHTML = `Listo: <a class="enlace" href="${escapar(s.url)}" target="_blank" rel="noopener">${escapar(s.nombre)}</a> (${fmt(s.bytes / 1024)} KB, 24 h). ${escapar(aviso)}`;
     try { if (app.openLink) await app.openLink({ url: s.url }); } catch {}
     await guardarEnCerebroTexto(`Creado: ${nombre}`, `${instruccion}\n\n${$('crear-previa').textContent}`, [instruccion.slice(0, 120)]);
   } catch (e) { mostrarError('error-crear', 'No se pudo generar: ' + e.message); }
@@ -1259,8 +1261,47 @@ async function guardarEnCerebro() {
 async function procesar(f) {
   if (!f) return;
   mostrarError('error', ''); $('analisis').hidden = true; estado.analisis = '';
-  try { mostrarEstado(`Leyendo ${f.name}…`); estado.archivo = await leerArchivo(f); pintarDescubrimiento(estado.archivo); mostrarEstado(''); if (estado.archivo.tipo === 'imagen' || estado.archivo.tipo === 'audio') { $('analisis').hidden = false; $('respuesta').textContent = ''; $('accion-seccion').hidden = false; mostrarAccion(); } else await analizar(); }
+  try { mostrarEstado(`Leyendo ${f.name}…`); estado.archivo = await leerArchivo(f); pintarDescubrimiento(estado.archivo); mostrarEstado(''); if (estado.archivo.tipo === 'imagen' || estado.archivo.tipo === 'audio') { $('analisis').hidden = false; $('respuesta').textContent = ''; $('accion-seccion').hidden = false; mostrarAccion(); recordar(); } else await analizar(); }
   catch (e) { mostrarEstado(''); mostrarError('error', 'No se pudo leer: ' + e.message); }
+}
+
+// ---- Memoria por llamada (RA_prov.memoria) ----
+// claude.ai desmonta el panel al salir de la pantalla y lo vuelve a montar al regresar. Se guarda lo necesario para
+// pintarlo igual: el archivo original (si pesa hasta 15 MB; se vuelve a leer en el navegador, sin modelo), el
+// análisis, la acción elegida y los enlaces de lo entregado o creado.
+const MAX_ARCHIVO_MEMORIA = 15 * 1024 * 1024;
+function recordar() {
+  if (!estado.clave || !PROV?.memoria) return;
+  const a = estado.archivo, buf = estado.bufOriginal;
+  PROV.memoria.guardar(estado.clave, {
+    archivo: a ? { nombre: a.nombre, datos: buf && buf.byteLength <= MAX_ARCHIVO_MEMORIA ? buf.slice(0) : null } : null,
+    analisis: estado.analisis, respuesta: $('respuesta').textContent, analisisVisible: !$('analisis').hidden, uso: $('uso').textContent,
+    accion: $('accion').value, accionVisible: !$('accion-seccion').hidden, permiso: $('permiso').checked,
+    entregado: $('resultado-ppt').hidden ? null : $('resultado-ppt').innerHTML, creado: $('resultado-crear').hidden ? null : $('resultado-crear').innerHTML,
+    consulta: estado.consulta, modelo: $('modelo').textContent,
+  });
+}
+async function restaurar(f) {
+  if (f.archivo?.datos) {
+    try { estado.archivo = await leerArchivo(new File([f.archivo.datos], f.archivo.nombre)); pintarDescubrimiento(estado.archivo); }
+    catch { estado.archivo = null; }
+  } else if (f.archivo) {
+    $('descubrimiento').hidden = false; $('resumen-archivo').textContent = `${f.archivo.nombre}: pesa más de 15 MB y no se guardó. Vuelve a soltarlo para usar las acciones.`;
+  }
+  estado.analisis = f.analisis || '';
+  $('permiso').checked = f.permiso !== false; if (f.accion) $('accion').value = f.accion;
+  if (f.analisisVisible) { $('analisis').hidden = false; $('respuesta').textContent = f.respuesta || ''; $('respuesta').classList.remove('flujo'); $('uso').textContent = f.uso || ''; }
+  if (f.accionVisible && estado.archivo) {
+    armarContexto(); $('accion-seccion').hidden = false;
+    if (estado.archivo.nombre.toLowerCase().endsWith('.docx')) await prepararWord(); else $('word-controles').hidden = true;
+    $('excel-controles').hidden = !/\.(xlsx|xlsm)$/i.test(estado.archivo.nombre); $('excel-cambios').innerHTML = ''; estado.cambiosExcel = [];
+    mostrarAccion();
+  }
+  if (f.entregado) { $('resultado-ppt').hidden = false; $('resultado-ppt').innerHTML = f.entregado; }
+  if (f.creado) { $('resultado-crear').hidden = false; $('resultado-crear').innerHTML = f.creado; }
+  if (f.modelo) $('modelo').textContent = f.modelo;
+  if (f.consulta) { estado.consulta = f.consulta; pintarMedidor(); }   // al final: leerArchivo vuelve a sumar lo evitado
+  mostrarEstado('');
 }
 
 // ---- Host ----
@@ -1272,6 +1313,11 @@ app.ontoolresult = (r) => {
   estado.peticion = { instruccion: sc.instruccion || '', accion: sc.accion || '', modelo: sc.modelo || MODELO_POR_DEFECTO };
   if (sc.accion === 'crear') { $('tarea').hidden = true; $('crear').hidden = false; $('crear-tipo').value = sc.tipo || 'excel'; $('crear-instruccion').value = sc.instruccion || ''; $('crear-nota').textContent = sc.tipo === 'word' ? 'Borrador de Word con títulos y viñetas; los datos que falten quedan entre corchetes.' : 'Plantilla de Excel con columnas, filas de ejemplo, fórmulas y una hoja de ayuda.'; $('modelo').textContent = estado.peticion.modelo; return; }
   $('instruccion').textContent = estado.peticion.instruccion || 'Analiza el archivo'; $('modelo').textContent = estado.peticion.modelo; if (sc.accion) $('accion').value = sc.accion;
+  (async () => {
+    estado.clave = PROV?.memoria ? await PROV.memoria.clave(app, 'docs', sc) : null;
+    const f = estado.clave ? await PROV.memoria.leer(estado.clave) : null;
+    if (f && !estado.archivo) { mostrarEstado('Recuperando lo que ya hiciste…'); await restaurar(f); }
+  })();
 };
 app.onhostcontextchanged = (c) => { if (c?.theme === 'light' || c?.theme === 'dark') document.documentElement.dataset.theme = c.theme; };
 

@@ -18,7 +18,7 @@ export const CODIGO_URI = 'ui://research-academy/codigo';
 export const TRES_URI = 'ui://research-academy/3d';
 export const TABLERO_URI = 'ui://research-academy/tablero';
 export const MODELO_POR_DEFECTO = 'nvidia/nemotron-3-ultra-550b-a55b:free';
-export const VERSION = '0.14.0';
+export const VERSION = '0.14.1';
 
 // Metadatos de la interfaz: a qué dominios puede conectarse el panel y de dónde carga módulos.
 export function metaUi() {
